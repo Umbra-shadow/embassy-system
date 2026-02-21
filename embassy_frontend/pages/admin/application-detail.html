@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Détail de la demande - Administration</title>
+  <link rel="stylesheet" href="../../css/styles.css">
+  <style>
+    .hidden{display:none!important}
+    .info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px;}
+    .info-item label{font-size:0.75rem;color:var(--gris);font-weight:600;display:block;}
+    .info-item span{font-size:0.9rem;color:var(--texte);}
+    .action-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;}
+  </style>
+</head>
+<body>
+<div id="layout-root"></div>
+
+<!-- Confirm Modal -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Confirmer l'action</h3>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <p id="modal-desc" style="margin-bottom:12px;"></p>
+      <div class="form-group" id="modal-reason-wrap">
+        <label class="form-label">Motif (optionnel)</label>
+        <textarea class="form-control" id="modal-reason" rows="3" placeholder="Entrez un motif..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-danger" id="modal-confirm-btn" onclick="executeAction()">Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/admin-layout.js"></script>
+<script>
+const { requireAuth, renderAdminHeader, renderAdminFooter, statusBadge, showToast } = adminLayout;
+requireAuth();
+
+const appId = new URLSearchParams(window.location.search).get('id');
+let currentAction = null;
+let appData = null;
+
+document.getElementById('layout-root').innerHTML = `
+  ${renderAdminHeader('applications')}
+  <div class="admin-topbar">
+    <h2>📄 Détail de la demande</h2>
+    <a href="applications.html" class="btn btn-outline btn-sm">← Retour</a>
+  </div>
+  <div id="detail-content">
+    <div class="loading-state"><div class="spinner spinner-dark"></div><p>Chargement...</p></div>
+  </div>
+  ${renderAdminFooter()}
+`;
+
+function fi(val) { return val || '<em style="color:var(--gris)">—</em>'; }
+
+function renderDetail(app) {
+  appData = app;
+  const RELATION_LABELS = {
+    pere: 'Père', mere: 'Mère',
+    grand_pere_paternel: 'Grand-père paternel', grand_mere_paternelle: 'Grand-mère paternelle',
+    grand_pere_maternel: 'Grand-père maternel', grand_mere_maternelle: 'Grand-mère maternelle',
+  };
+
+  const actionButtons = `
+    <div class="action-bar">
+      ${app.status === 'pending' ? `
+        <button class="btn btn-success btn-sm" onclick="confirmAction('approve','Approuver le dossier ?','Cette action approuvera la demande.')">✅ Approuver</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmAction('reject','Rejeter le dossier ?','Précisez le motif de rejet.',true)">❌ Rejeter</button>
+      ` : ''}
+      ${app.status === 'approved' && !app.payment_verified ? `
+        <button class="btn btn-primary btn-sm" onclick="confirmAction('mark-payment','Marquer le paiement ?','Confirmer que le paiement a été reçu.')">💰 Marquer paiement</button>
+      ` : ''}
+      ${app.payment_verified && !app.physical_documents_verified ? `
+        <button class="btn btn-primary btn-sm" onclick="confirmAction('mark-physical','Vérifier les documents physiques ?','Confirmer que les documents ont été vérifiés.')">📁 Vérifier docs</button>
+      ` : ''}
+      ${app.physical_documents_verified && app.status !== 'finalized' ? `
+        <button class="btn btn-success btn-sm" onclick="confirmAction('finalize','Finaliser le dossier ?','Le dossier sera marqué comme finalisé.')">🎉 Finaliser</button>
+      ` : ''}
+    </div>
+  `;
+
+  const docsHtml = app.uploaded_documents.length ? app.uploaded_documents.map(doc => `
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--gris-bord);">
+      <span>📄</span>
+      <div style="flex:1;">
+        <div style="font-weight:600;font-size:0.875rem;">${doc.document_type_name}</div>
+        <div style="font-size:0.78rem;color:var(--gris);">${doc.original_filename} · ${Math.round(doc.file_size/1024)}KB</div>
+      </div>
+      <a href="${doc.file_url}" target="_blank" class="btn btn-outline btn-sm">Ouvrir PDF</a>
+    </div>
+  `).join('') : '<p style="color:var(--gris);font-size:0.875rem;">Aucun document uploadé.</p>';
+
+  const familyHtml = app.family_members.map(fm => `
+    <div style="margin-bottom:12px;padding:12px;background:var(--gris-clair);border-radius:6px;">
+      <div style="font-weight:600;font-size:0.875rem;color:var(--bleu-dark);margin-bottom:6px;">
+        ${RELATION_LABELS[fm.relation_type] || fm.relation_type}
+        ${fm.is_deceased ? '<span style="color:var(--rouge);font-size:0.78rem;"> (Décédé)</span>' : ''}
+      </div>
+      <div class="info-grid">
+        <div class="info-item"><label>Prénom</label><span>${fi(fm.first_name)}</span></div>
+        <div class="info-item"><label>Nom</label><span>${fi(fm.last_name)}</span></div>
+        <div class="info-item"><label>Naissance</label><span>${fi(fm.birth_date)}</span></div>
+        <div class="info-item"><label>Nationalité</label><span>${fi(fm.nationality)}</span></div>
+        <div class="info-item"><label>Lieu naissance</label><span>${[fm.birth_place_village,fm.birth_place_district,fm.birth_place_territory,fm.birth_place_country].filter(Boolean).join(', ') || '—'}</span></div>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('detail-content').innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+      <h3 style="color:var(--bleu-dark);">${app.reference_number}</h3>
+      ${statusBadge(app.status)}
+      ${app.payment_verified ? '<span class="badge badge-payment">💰 Paiement vérifié</span>' : ''}
+      ${app.physical_documents_verified ? '<span class="badge badge-physical">📁 Docs vérifiés</span>' : ''}
+    </div>
+
+    ${actionButtons}
+
+    ${app.rejection_reason ? `
+      <div class="alert alert-danger">❌ Motif de rejet: ${app.rejection_reason}</div>
+    ` : ''}
+
+    <div class="card">
+      <div class="card-title">👤 Informations personnelles</div>
+      <div class="info-grid">
+        <div class="info-item"><label>Prénom</label><span>${fi(app.first_name)}</span></div>
+        <div class="info-item"><label>Deuxième prénom</label><span>${fi(app.middle_name)}</span></div>
+        <div class="info-item"><label>Nom</label><span>${fi(app.last_name)}</span></div>
+        <div class="info-item"><label>Type</label><span>${app.applicant_type}</span></div>
+        <div class="info-item"><label>Pays</label><span>${app.country_name}</span></div>
+        <div class="info-item"><label>Date naissance</label><span>${fi(app.birth_date)}</span></div>
+        <div class="info-item"><label>Nationalité</label><span>${fi(app.nationality)}</span></div>
+        <div class="info-item"><label>Email</label><span>${fi(app.email)}</span></div>
+        <div class="info-item"><label>Téléphone</label><span>${fi(app.phone)}</span></div>
+        <div class="info-item"><label>Profession</label><span>${fi(app.profession)}</span></div>
+        <div class="info-item"><label>Situation matrimoniale</label><span>${fi(app.civil_status)}</span></div>
+        <div class="info-item"><label>Lieu naissance</label><span>${[app.birth_place_village,app.birth_place_district,app.birth_place_territory,app.birth_place_country].filter(Boolean).join(', ') || '—'}</span></div>
+        <div class="info-item"><label>N° passeport</label><span>${fi(app.current_passport_number)}</span></div>
+        <div class="info-item"><label>Expiration passeport</label><span>${fi(app.current_passport_expiry)}</span></div>
+        <div class="info-item"><label>Soumis le</label><span>${new Date(app.created_at).toLocaleString('fr-FR')}</span></div>
+      </div>
+      ${app.address ? `<div style="margin-top:12px;"><label style="font-size:0.75rem;color:var(--gris);font-weight:600;">Adresse</label><div>${app.address}</div></div>` : ''}
+    </div>
+
+    <div class="card">
+      <div class="card-title">👨‍👩‍👧‍👦 Informations familiales</div>
+      ${familyHtml || '<p style="color:var(--gris);">Aucune information familiale.</p>'}
+    </div>
+
+    <div class="card">
+      <div class="card-title">📎 Documents uploadés</div>
+      ${docsHtml}
+    </div>
+
+    ${app.staff_notes ? `
+      <div class="card">
+        <div class="card-title">📝 Notes du personnel</div>
+        <p>${app.staff_notes}</p>
+      </div>
+    ` : ''}
+  `;
+}
+
+function confirmAction(action, title, desc, showReason = false) {
+  currentAction = action;
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-desc').textContent = desc;
+  document.getElementById('modal-reason-wrap').style.display = showReason ? 'block' : 'none';
+  document.getElementById('modal-reason').value = '';
+  document.getElementById('confirm-modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('confirm-modal').classList.remove('open');
+  currentAction = null;
+}
+
+async function executeAction() {
+  if(!currentAction) return;
+  const btn = document.getElementById('modal-confirm-btn');
+  const reason = document.getElementById('modal-reason').value.trim();
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>';
+
+  try {
+    await API.applicationAction(appId, currentAction, { reason, notes: reason });
+    showToast('Action effectuée avec succès.', 'success');
+    closeModal();
+    loadDetail();
+  } catch(e) {
+    showToast(e.error || 'Erreur lors de l\'action.', 'danger');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Confirmer';
+  }
+}
+
+async function loadDetail() {
+  try {
+    const app = await API.getApplicationDetail(appId);
+    renderDetail(app);
+  } catch(e) {
+    document.getElementById('detail-content').innerHTML = `
+      <div class="alert alert-danger">Erreur de chargement du dossier.</div>
+    `;
+  }
+}
+
+loadDetail();
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administration - Ambassade</title>
+  <link rel="stylesheet" href="../../css/styles.css">
+  <style>
+    .hidden { display: none !important; }
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--bleu-dark); }
+    .login-card { background: white; border-radius: 12px; padding: 40px; width: 100%; max-width: 400px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
+    .login-logo { text-align:center; margin-bottom:24px; }
+    .login-logo .icon { font-size: 3rem; }
+    .login-logo h2 { color: var(--bleu-dark); margin-top:8px; font-size:1.2rem; }
+    .login-logo p { color: var(--gris); font-size:0.82rem; }
+  </style>
+</head>
+<body>
+
+<div class="login-card">
+  <div class="login-logo">
+    <div class="icon">🏛</div>
+    <h2>Espace Administration</h2>
+    <p>Accès réservé au personnel autorisé</p>
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">Nom d'utilisateur</label>
+    <input class="form-control" type="text" id="username" placeholder="Identifiant">
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">Mot de passe</label>
+    <input class="form-control" type="password" id="password" placeholder="••••••••"
+           onkeyup="if(event.key==='Enter') login()">
+  </div>
+
+  <div id="login-error" class="alert alert-danger hidden"></div>
+
+  <button class="btn btn-primary btn-lg btn-block" id="login-btn" onclick="login()">
+    Se connecter
+  </button>
+
+  <div style="text-align:center; margin-top:16px;">
+    <a href="../../index.html" style="color:var(--gris); font-size:0.82rem; text-decoration:none;">
+      ← Retour au site public
+    </a>
+  </div>
+</div>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/api.js"></script>
+<script>
+// Redirect if already logged in
+if(localStorage.getItem('admin_token')) {
+  window.location.href = 'dashboard.html';
+}
+
+async function login() {
+  const btn = document.getElementById('login-btn');
+  const errorEl = document.getElementById('login-error');
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+
+  errorEl.classList.add('hidden');
+
+  if(!username || !password) {
+    errorEl.textContent = 'Veuillez saisir vos identifiants.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Connexion...';
+
+  try {
+    const result = await API.adminLogin(username, password);
+    localStorage.setItem('admin_token', result.token);
+    localStorage.setItem('admin_user', JSON.stringify(result.user));
+    window.location.href = 'dashboard.html';
+  } catch(e) {
+    const msg = e.error || e.detail || 'Identifiants invalides.';
+    errorEl.textContent = msg;
+    errorEl.classList.remove('hidden');
+    btn.disabled = false;
+    btn.textContent = 'Se connecter';
+  }
+}
+</script>
+</body>
+</html>

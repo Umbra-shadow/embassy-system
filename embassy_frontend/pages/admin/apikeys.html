@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clés API - Administration</title>
+  <link rel="stylesheet" href="../../css/styles.css">
+  <style>.hidden{display:none!important} code{background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:0.8rem;word-break:break-all;}</style>
+</head>
+<body>
+<div id="layout-root"></div>
+
+<div class="modal-overlay" id="key-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Nouvelle clé API</h3>
+      <button class="modal-close" onclick="closeKeyModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Nom <span class="required">*</span></label>
+        <input class="form-control" id="k-name" placeholder="Ex: Intégration site web">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Pays (optionnel)</label>
+        <select class="form-control" id="k-country">
+          <option value="">Tous les pays</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeKeyModal()">Annuler</button>
+      <button class="btn btn-primary" onclick="createKey()">Générer la clé</button>
+    </div>
+  </div>
+</div>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/admin-layout.js"></script>
+<script>
+const { requireAuth, renderAdminHeader, renderAdminFooter, showToast } = adminLayout;
+requireAuth();
+
+document.getElementById('layout-root').innerHTML = `
+  ${renderAdminHeader('apikeys')}
+  <div class="admin-topbar">
+    <h2>🔑 Gestion des clés API</h2>
+    <button class="btn btn-primary btn-sm" onclick="openKeyModal()">+ Nouvelle clé</button>
+  </div>
+
+  <div class="alert alert-warning">
+    ⚠️ Les clés API permettent d'accéder à l'API depuis des systèmes externes. Gardez-les secrètes.
+  </div>
+
+  <div class="card" style="padding:0;overflow:hidden;">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Nom</th><th>Pays</th><th>Clé</th><th>Statut</th><th>Créée le</th></tr>
+        </thead>
+        <tbody id="keys-tbody">
+          <tr><td colspan="5" style="text-align:center;padding:20px;color:var(--gris);">Chargement...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  ${renderAdminFooter()}
+`;
+
+async function loadKeys() {
+  try {
+    const [keys, countries] = await Promise.all([API.getAPIKeys(), API.getAdminCountries()]);
+
+    const countryMap = {};
+    countries.forEach(c => { countryMap[c.id] = c.name; });
+
+    // Populate country select
+    const sel = document.getElementById('k-country');
+    countries.forEach(c => {
+      sel.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+    });
+
+    const tbody = document.getElementById('keys-tbody');
+    if(!keys.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--gris);">Aucune clé API</td></tr>';
+      return;
+    }
+    tbody.innerHTML = keys.map(k => `
+      <tr>
+        <td><strong>${k.name}</strong></td>
+        <td>${k.country ? countryMap[k.country] || k.country : 'Tous'}</td>
+        <td><code>${k.key || '••••••••••••'}</code>
+          <button class="btn btn-sm" style="background:none;border:none;cursor:pointer;" onclick="copyKey('${k.key}')">📋</button>
+        </td>
+        <td><span class="badge ${k.active ? 'badge-approved' : 'badge-rejected'}">${k.active ? 'Active' : 'Inactive'}</span></td>
+        <td style="font-size:0.82rem;">${new Date(k.created_at).toLocaleDateString('fr-FR')}</td>
+      </tr>
+    `).join('');
+  } catch(e) {
+    showToast('Erreur de chargement', 'danger');
+  }
+}
+
+function openKeyModal() {
+  document.getElementById('k-name').value = '';
+  document.getElementById('k-country').value = '';
+  document.getElementById('key-modal').classList.add('open');
+}
+
+function closeKeyModal() {
+  document.getElementById('key-modal').classList.remove('open');
+}
+
+async function createKey() {
+  const name = document.getElementById('k-name').value.trim();
+  if(!name) { alert('Le nom est requis.'); return; }
+  const country = document.getElementById('k-country').value;
+  try {
+    const result = await API.createAPIKey({ name, country: country || null, active: true });
+    showToast('Clé API créée. Sauvegardez-la maintenant!', 'success');
+    closeKeyModal();
+    loadKeys();
+  } catch(e) {
+    showToast('Erreur de création', 'danger');
+  }
+}
+
+function copyKey(key) {
+  navigator.clipboard.writeText(key).then(() => showToast('Clé copiée!', 'success'));
+}
+
+loadKeys();
+</script>
+</body>
+</html>

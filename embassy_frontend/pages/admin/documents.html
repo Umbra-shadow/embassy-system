@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestion Documents - Administration</title>
+  <link rel="stylesheet" href="../../css/styles.css">
+  <style>
+    .hidden{display:none!important}
+    .tabs{display:flex;gap:0;border-bottom:2px solid var(--gris-bord);margin-bottom:20px;}
+    .tab-btn{padding:10px 20px;background:none;border:none;cursor:pointer;font-weight:600;font-size:0.875rem;color:var(--gris);border-bottom:2px solid transparent;margin-bottom:-2px;}
+    .tab-btn.active{color:var(--bleu);border-bottom-color:var(--bleu);}
+    .config-grid{display:grid;grid-template-columns:240px 1fr;gap:20px;}
+    @media(max-width:600px){.config-grid{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+<div id="layout-root"></div>
+
+<!-- New DocType Modal -->
+<div class="modal-overlay" id="doc-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Nouveau type de document</h3>
+      <button class="modal-close" onclick="closeDocModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Nom <span class="required">*</span></label>
+        <input class="form-control" type="text" id="dt-name" placeholder="Ex: Acte de naissance">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-control" id="dt-desc" rows="2" placeholder="Description optionnelle..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeDocModal()">Annuler</button>
+      <button class="btn btn-primary" onclick="saveDocType()">Créer</button>
+    </div>
+  </div>
+</div>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/admin-layout.js"></script>
+<script>
+const { requireAuth, renderAdminHeader, renderAdminFooter, showToast } = adminLayout;
+requireAuth();
+
+let allDocTypes = [];
+let allCountries = [];
+let selectedCountry = '';
+let selectedType = 'majeur';
+
+document.getElementById('layout-root').innerHTML = `
+  ${renderAdminHeader('documents')}
+  <div class="admin-topbar">
+    <h2>📁 Gestion des documents requis</h2>
+    <button class="btn btn-primary btn-sm" onclick="openDocModal()">+ Nouveau type</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('types', this)">Types de documents</button>
+    <button class="tab-btn" onclick="switchTab('config', this)">Configuration par pays</button>
+  </div>
+
+  <!-- Tab: Types -->
+  <div id="tab-types">
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Nom</th><th>Description</th><th>Statut</th></tr>
+          </thead>
+          <tbody id="doctypes-tbody">
+            <tr><td colspan="3" style="text-align:center;padding:20px;color:var(--gris);">Chargement...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Config -->
+  <div id="tab-config" class="hidden">
+    <div class="config-grid">
+      <!-- Selector -->
+      <div>
+        <div class="card">
+          <div class="card-title">🔧 Sélection</div>
+          <div class="form-group">
+            <label class="form-label">Pays</label>
+            <select class="form-control" id="cfg-country" onchange="onCfgChange()">
+              <option value="">— Sélectionner —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Type de demandeur</label>
+            <select class="form-control" id="cfg-type" onchange="onCfgChange()">
+              <option value="majeur">Majeur</option>
+              <option value="mineur">Mineur</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Config table -->
+      <div>
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div style="padding:16px 20px;font-weight:600;font-size:0.9rem;color:var(--bleu-dark);border-bottom:1px solid var(--gris-bord);">
+            Documents requis
+          </div>
+          <div id="cfg-content" style="padding:16px;">
+            <p style="color:var(--gris);font-size:0.875rem;">Sélectionnez un pays pour configurer les documents.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  ${renderAdminFooter()}
+`;
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-types').classList.toggle('hidden', tab !== 'types');
+  document.getElementById('tab-config').classList.toggle('hidden', tab !== 'config');
+}
+
+// ── DOC TYPES ──
+async function loadDocTypes() {
+  try {
+    allDocTypes = await API.getDocumentTypes();
+    const tbody = document.getElementById('doctypes-tbody');
+    if(!allDocTypes.length) {
+      tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;padding:20px;color:var(--gris);">Aucun type de document</td></tr>';
+      return;
+    }
+    tbody.innerHTML = allDocTypes.map(dt => `
+      <tr>
+        <td><strong>${dt.name}</strong></td>
+        <td style="color:var(--gris);font-size:0.875rem;">${dt.description || '—'}</td>
+        <td><span class="badge ${dt.active ? 'badge-approved' : 'badge-rejected'}">${dt.active ? 'Actif' : 'Inactif'}</span></td>
+      </tr>
+    `).join('');
+  } catch(e) {
+    showToast('Erreur de chargement des types', 'danger');
+  }
+}
+
+function openDocModal() {
+  document.getElementById('dt-name').value = '';
+  document.getElementById('dt-desc').value = '';
+  document.getElementById('doc-modal').classList.add('open');
+}
+
+function closeDocModal() {
+  document.getElementById('doc-modal').classList.remove('open');
+}
+
+async function saveDocType() {
+  const name = document.getElementById('dt-name').value.trim();
+  if(!name) { alert('Le nom est requis.'); return; }
+  try {
+    await API.createDocumentType({ name, description: document.getElementById('dt-desc').value.trim(), active: true });
+    showToast('Type de document créé avec succès.', 'success');
+    closeDocModal();
+    await loadDocTypes();
+    allDocTypes = await API.getDocumentTypes();
+    renderConfigTable();
+  } catch(e) {
+    showToast(e.name?.[0] || 'Erreur de création', 'danger');
+  }
+}
+
+// ── COUNTRY CONFIG ──
+async function loadCountries() {
+  try {
+    allCountries = await API.getAdminCountries();
+    const sel = document.getElementById('cfg-country');
+    sel.innerHTML = '<option value="">— Sélectionner —</option>';
+    allCountries.forEach(c => {
+      sel.innerHTML += `<option value="${c.code}">${c.name} (${c.code})</option>`;
+    });
+  } catch(e) {}
+}
+
+function onCfgChange() {
+  selectedCountry = document.getElementById('cfg-country').value;
+  selectedType = document.getElementById('cfg-type').value;
+  if(selectedCountry) renderConfigTable();
+}
+
+async function renderConfigTable() {
+  if(!selectedCountry) return;
+  const content = document.getElementById('cfg-content');
+  content.innerHTML = '<div class="loading-state" style="padding:20px;"><div class="spinner spinner-dark"></div></div>';
+
+  try {
+    const existing = await API.getDocumentConfigs(selectedCountry, selectedType);
+    const existingMap = {};
+    existing.forEach(e => { existingMap[e.id] = e; });
+
+    if(!allDocTypes.length) {
+      content.innerHTML = '<p style="color:var(--gris);">Aucun type de document disponible. Créez-en d\'abord.</p>';
+      return;
+    }
+
+    content.innerHTML = `
+      <div class="alert alert-info" style="margin-bottom:12px;">
+        ℹ️ Cochez les documents requis pour <strong>${allCountries.find(c=>c.code===selectedCountry)?.name}</strong> / <strong>${selectedType}</strong>
+      </div>
+      <div id="doc-config-list"></div>
+      <button class="btn btn-primary btn-block" style="margin-top:16px;" onclick="saveAllConfigs()">
+        💾 Enregistrer la configuration
+      </button>
+    `;
+
+    const list = document.getElementById('doc-config-list');
+    allDocTypes.filter(dt => dt.active).forEach(dt => {
+      const existing_req = Object.values(existingMap).find(e => {
+        // Find by name match (since IDs differ)
+        return true; // We need to re-fetch with proper IDs
+      });
+      // Re-map based on existing reqs by document_type id
+      list.innerHTML += `
+        <div style="padding:12px 0;border-bottom:1px solid var(--gris-bord);" id="cfg-row-${dt.id}">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <input type="checkbox" id="cfg-enabled-${dt.id}"
+                   ${Object.values(existingMap).some(e=>e.name===dt.name) ? 'checked' : ''}
+                   onchange="toggleDocConfig(${dt.id})">
+            <label for="cfg-enabled-${dt.id}" style="flex:1;font-weight:600;font-size:0.875rem;cursor:pointer;">${dt.name}</label>
+          </div>
+          <div id="cfg-options-${dt.id}" style="margin-top:8px;margin-left:24px;display:${Object.values(existingMap).some(e=>e.name===dt.name)?'flex':'none'};gap:20px;flex-wrap:wrap;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;cursor:pointer;">
+              <input type="checkbox" id="cfg-mandatory-${dt.id}"
+                     ${Object.values(existingMap).find(e=>e.name===dt.name)?.mandatory!==false?'checked':''}>
+              Obligatoire <span class="required">*</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;cursor:pointer;">
+              <input type="checkbox" id="cfg-upload-${dt.id}"
+                     ${Object.values(existingMap).find(e=>e.name===dt.name)?.upload_required?'checked':''}>
+              Upload PDF requis
+            </label>
+          </div>
+        </div>
+      `;
+    });
+
+    // Store existing config IDs for update
+    window._existingConfigs = existing;
+    window._allDocTypes = allDocTypes;
+  } catch(e) {
+    content.innerHTML = '<div class="alert alert-danger">Erreur de chargement.</div>';
+  }
+}
+
+function toggleDocConfig(dtId) {
+  const checked = document.getElementById(`cfg-enabled-${dtId}`).checked;
+  document.getElementById(`cfg-options-${dtId}`).style.display = checked ? 'flex' : 'none';
+}
+
+async function saveAllConfigs() {
+  const country = allCountries.find(c => c.code === selectedCountry);
+  if(!country) return;
+
+  const docTypes = allDocTypes.filter(dt => dt.active);
+  let saved = 0;
+  let errors = 0;
+
+  for(const dt of docTypes) {
+    const enabled = document.getElementById(`cfg-enabled-${dt.id}`)?.checked;
+    if(!enabled) continue;
+    const mandatory = document.getElementById(`cfg-mandatory-${dt.id}`)?.checked ?? true;
+    const upload_required = document.getElementById(`cfg-upload-${dt.id}`)?.checked ?? false;
+
+    const existing = (window._existingConfigs || []).find(e => e.name === dt.name);
+
+    try {
+      if(existing?.req_id) {
+        await API.updateDocumentConfig(existing.req_id, { mandatory, upload_required, active: true });
+      } else {
+        await API.createDocumentConfig({
+          country: country.id,
+          applicant_type: selectedType,
+          document_type: dt.id,
+          mandatory,
+          upload_required,
+          active: true,
+          order: 0,
+        });
+      }
+      saved++;
+    } catch(e) {
+      errors++;
+    }
+  }
+
+  if(errors) showToast(`${saved} enregistrés, ${errors} erreurs.`, 'warning');
+  else showToast(`Configuration sauvegardée (${saved} documents).`, 'success');
+  renderConfigTable();
+}
+
+// ── INIT ──
+(async () => {
+  await Promise.all([loadDocTypes(), loadCountries()]);
+  allDocTypes = await API.getDocumentTypes().catch(() => []);
+})();
+</script>
+</body>
+</html>

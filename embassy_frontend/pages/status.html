@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Suivi de dossier - Ambassade</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>.hidden { display: none !important; }</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-inner">
+    <div class="header-logo">🏛</div>
+    <div class="header-title">
+      <h1>Suivi de Dossier</h1>
+      <p>Vérifiez le statut de votre demande</p>
+    </div>
+    <nav class="header-nav">
+      <a href="../index.html">Nouvelle demande</a>
+      <a href="status.html" class="active">Suivi de dossier</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero" style="padding:32px 20px;">
+  <h2>🔍 Suivi de votre demande</h2>
+  <p>Entrez vos informations pour recevoir un code de vérification par email</p>
+</div>
+
+<div class="container" style="max-width:600px;">
+
+  <!-- STEP 1: Identity Form -->
+  <div id="identity-step">
+    <div class="card">
+      <div class="card-title">👤 Vos informations</div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Prénom <span class="required">*</span></label>
+          <input class="form-control" type="text" id="s_first_name" placeholder="Prénom">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Deuxième prénom</label>
+          <input class="form-control" type="text" id="s_middle_name">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nom <span class="required">*</span></label>
+          <input class="form-control" type="text" id="s_last_name" placeholder="Nom de famille">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Email <span class="required">*</span></label>
+        <input class="form-control" type="email" id="s_email" placeholder="email@exemple.com">
+      </div>
+
+      <div id="identity-error" class="alert alert-danger hidden"></div>
+
+      <button class="btn btn-primary btn-lg btn-block" id="otp-request-btn" onclick="requestOTP()">
+        Envoyer le code de vérification
+      </button>
+    </div>
+  </div>
+
+  <!-- STEP 2: OTP Verification -->
+  <div id="otp-step" class="hidden">
+    <div class="card">
+      <div class="card-title">📧 Vérification par email</div>
+
+      <div class="alert alert-info">
+        ℹ️ Un code à 6 chiffres a été envoyé à <strong id="email-display"></strong>. 
+        Il expire dans 5 minutes.
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Code de vérification <span class="required">*</span></label>
+        <input class="form-control" type="text" id="otp-input" maxlength="6"
+               placeholder="_ _ _ _ _ _"
+               style="font-size:1.5rem; letter-spacing:8px; text-align:center;"
+               oninput="this.value=this.value.replace(/\D/g,'')">
+      </div>
+
+      <div id="otp-error" class="alert alert-danger hidden"></div>
+
+      <div style="display:flex; gap:12px; flex-wrap:wrap;">
+        <button class="btn btn-outline" onclick="showIdentityStep()">← Retour</button>
+        <button class="btn btn-primary btn-lg" id="otp-verify-btn" onclick="verifyOTP()">
+          Vérifier le code
+        </button>
+        <button class="btn btn-outline btn-sm" onclick="requestOTP()">
+          Renvoyer le code
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: Results -->
+  <div id="results-step" class="hidden">
+    <div id="results-container"></div>
+
+    <button class="btn btn-outline" onclick="showIdentityStep()" style="margin-top:16px;">
+      ← Nouvelle recherche
+    </button>
+  </div>
+
+</div>
+
+<footer class="footer">
+  <p>© 2025 Ambassade — Service des Passeports</p>
+  <p style="margin-top:6px;"><a href="admin/login.html">Accès administrateur</a></p>
+</footer>
+
+<script src="../js/config.js"></script>
+<script src="../js/api.js"></script>
+<script>
+
+const STATUS_CONFIG = {
+  pending: { label: 'En attente', icon: '⏳', class: 'pending' },
+  approved: { label: 'Approuvé', icon: '✅', class: 'approved' },
+  rejected: { label: 'Rejeté', icon: '❌', class: 'rejected' },
+  payment_verified: { label: 'Paiement vérifié', icon: '💰', class: 'payment' },
+  physical_docs_verified: { label: 'Documents vérifiés', icon: '📁', class: 'physical' },
+  finalized: { label: 'Finalisé', icon: '🎉', class: 'finalized' },
+};
+
+const TIMELINE_STEPS = [
+  { status: 'pending', label: 'Dossier reçu' },
+  { status: 'approved', label: 'Dossier approuvé' },
+  { status: 'payment_verified', label: 'Paiement confirmé' },
+  { status: 'physical_docs_verified', label: 'Documents physiques vérifiés' },
+  { status: 'finalized', label: 'Dossier finalisé' },
+];
+
+function showIdentityStep() {
+  document.getElementById('identity-step').classList.remove('hidden');
+  document.getElementById('otp-step').classList.add('hidden');
+  document.getElementById('results-step').classList.add('hidden');
+}
+
+async function requestOTP() {
+  const btn = document.getElementById('otp-request-btn');
+  const errorEl = document.getElementById('identity-error');
+
+  const first_name = document.getElementById('s_first_name').value.trim();
+  const last_name = document.getElementById('s_last_name').value.trim();
+  const email = document.getElementById('s_email').value.trim();
+
+  errorEl.classList.add('hidden');
+
+  if(!first_name || !last_name || !email) {
+    errorEl.textContent = 'Veuillez remplir tous les champs obligatoires.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Envoi...';
+
+  try {
+    await API.requestOTP({
+      first_name,
+      middle_name: document.getElementById('s_middle_name').value.trim(),
+      last_name,
+      email,
+    });
+    document.getElementById('email-display').textContent = email;
+    document.getElementById('identity-step').classList.add('hidden');
+    document.getElementById('otp-step').classList.remove('hidden');
+    document.getElementById('otp-input').focus();
+  } catch(e) {
+    const msg = e.error || e.detail || 'Une erreur est survenue.';
+    errorEl.textContent = msg;
+    errorEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Envoyer le code de vérification';
+  }
+}
+
+async function verifyOTP() {
+  const btn = document.getElementById('otp-verify-btn');
+  const errorEl = document.getElementById('otp-error');
+  const email = document.getElementById('s_email').value.trim();
+  const otp_code = document.getElementById('otp-input').value.trim();
+
+  errorEl.classList.add('hidden');
+
+  if(otp_code.length !== 6) {
+    errorEl.textContent = 'Veuillez entrer le code à 6 chiffres.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Vérification...';
+
+  try {
+    const result = await API.verifyOTP(email, otp_code);
+    showResults(result.applications);
+  } catch(e) {
+    const msg = e.error || e.detail || 'Code invalide ou expiré.';
+    errorEl.textContent = msg;
+    errorEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Vérifier le code';
+  }
+}
+
+function showResults(applications) {
+  document.getElementById('otp-step').classList.add('hidden');
+  document.getElementById('results-step').classList.remove('hidden');
+
+  const container = document.getElementById('results-container');
+
+  if(!applications.length) {
+    container.innerHTML = `
+      <div class="card">
+        <div class="alert alert-warning">
+          ⚠️ Aucune demande trouvée pour cet email.
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = applications.map(app => {
+    const sc = STATUS_CONFIG[app.status] || STATUS_CONFIG.pending;
+    const statusOrder = ['pending','approved','rejected','payment_verified','physical_docs_verified','finalized'];
+    const currentIdx = statusOrder.indexOf(app.status);
+
+    const timelineHtml = TIMELINE_STEPS.map((step, i) => {
+      const stepIdx = statusOrder.indexOf(step.status);
+      let cls = '';
+      if(app.status === 'rejected' && step.status === 'rejected') cls = 'rejected';
+      else if(stepIdx < currentIdx) cls = 'done';
+      else if(stepIdx === currentIdx) cls = 'current';
+      return `
+        <li class="timeline-item ${cls}">
+          <div class="timeline-label">${step.label}</div>
+        </li>
+      `;
+    }).join('');
+
+    return `
+      <div class="card" style="margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:16px;">
+          <div>
+            <div style="font-size:1.1rem; font-weight:700; color:var(--bleu-dark);">
+              ${app.first_name} ${app.middle_name ? app.middle_name + ' ' : ''}${app.last_name}
+            </div>
+            <div style="font-size:0.82rem; color:var(--gris);">
+              Réf: ${app.reference_number} · ${app.applicant_type === 'majeur' ? 'Majeur' : 'Mineur'} · ${app.country_name}
+            </div>
+          </div>
+          <span class="badge badge-${sc.class}">${sc.icon} ${sc.label}</span>
+        </div>
+
+        ${app.status === 'rejected' ? `
+          <div class="alert alert-danger">
+            ❌ Votre dossier a été rejeté. Veuillez contacter l'ambassade pour plus d'informations.
+          </div>
+        ` : ''}
+
+        <h4 style="font-size:0.9rem; font-weight:600; color:var(--bleu-dark); margin-bottom:12px;">
+          📅 Historique du dossier
+        </h4>
+        <ul class="timeline">
+          ${timelineHtml}
+        </ul>
+
+        <div style="margin-top:16px; font-size:0.8rem; color:var(--gris);">
+          📅 Soumis le ${new Date(app.created_at).toLocaleDateString('fr-FR')}
+          · Mis à jour le ${new Date(app.updated_at).toLocaleDateString('fr-FR')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+</script>
+
+</body>
+</html>

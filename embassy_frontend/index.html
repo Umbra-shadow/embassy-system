@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Préinscription - Ambassade</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .hidden { display: none !important; }
+    .family-section { margin-bottom: 8px; }
+    .country-select-wrap { display: flex; align-items: center; gap: 12px; }
+  </style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-inner">
+    <div class="header-logo">🏛</div>
+    <div class="header-title">
+      <h1>Système de Préinscription</h1>
+      <p>Service Passeports & Documents</p>
+    </div>
+    <nav class="header-nav">
+      <a href="index.html" class="active">Nouvelle demande</a>
+      <a href="pages/status.html">Suivi de dossier</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <h2>Préinscription en ligne</h2>
+  <p>Remplissez ce formulaire pour initier votre demande de passeport</p>
+</div>
+
+<div class="container" id="app">
+
+  <!-- STEP PROGRESS -->
+  <div class="steps" id="steps">
+    <div class="step active" data-step="1">
+      <div class="step-num">1</div>
+      <div class="step-label">Type & Pays</div>
+    </div>
+    <div class="step" data-step="2">
+      <div class="step-num">2</div>
+      <div class="step-label">Informations</div>
+    </div>
+    <div class="step" data-step="3">
+      <div class="step-num">3</div>
+      <div class="step-label">Famille</div>
+    </div>
+    <div class="step" data-step="4">
+      <div class="step-num">4</div>
+      <div class="step-label">Documents</div>
+    </div>
+    <div class="step" data-step="5">
+      <div class="step-num">5</div>
+      <div class="step-label">Paiement</div>
+    </div>
+    <div class="step" data-step="6">
+      <div class="step-num">6</div>
+      <div class="step-label">Confirmation</div>
+    </div>
+  </div>
+
+  <!-- STEP 1: Country + Type -->
+  <div id="step-1">
+    <div class="card">
+      <div class="card-title">🌍 Sélectionnez le pays et le type de demande</div>
+
+      <div class="form-group">
+        <label class="form-label">Pays <span class="required">*</span></label>
+        <select class="form-control" id="country-select">
+          <option value="">— Chargement des pays... —</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Type de demandeur <span class="required">*</span></label>
+        <div class="type-cards">
+          <div class="type-card" onclick="selectType('majeur')" id="card-majeur">
+            <div class="icon">🧑</div>
+            <h3>Majeur</h3>
+            <p>18 ans et plus</p>
+          </div>
+          <div class="type-card" onclick="selectType('mineur')" id="card-mineur">
+            <div class="icon">👶</div>
+            <h3>Mineur</h3>
+            <p>Moins de 18 ans</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="step1-error" class="alert alert-danger hidden"></div>
+
+      <button class="btn btn-primary btn-lg" onclick="goToStep2()">
+        Continuer →
+      </button>
+    </div>
+  </div>
+
+  <!-- STEP 2: Personal Info -->
+  <div id="step-2" class="hidden">
+    <div class="card">
+      <div class="card-title">👤 Informations personnelles du demandeur</div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Prénom <span class="required">*</span></label>
+          <input class="form-control" type="text" id="first_name" placeholder="Prénom">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Deuxième prénom</label>
+          <input class="form-control" type="text" id="middle_name" placeholder="Deuxième prénom">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nom <span class="required">*</span></label>
+          <input class="form-control" type="text" id="last_name" placeholder="Nom de famille">
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Date de naissance <span class="required">*</span></label>
+          <input class="form-control" type="date" id="birth_date">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nationalité <span class="required">*</span></label>
+          <input class="form-control" type="text" id="nationality" placeholder="Ex: Congolaise">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Situation matrimoniale</label>
+          <select class="form-control" id="civil_status">
+            <option value="">— Sélectionner —</option>
+            <option value="celibataire">Célibataire</option>
+            <option value="marie">Marié(e)</option>
+            <option value="divorce">Divorcé(e)</option>
+            <option value="veuf">Veuf/Veuve</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section-header">📍 Lieu de naissance</div>
+      <div class="section-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Village/Ville</label>
+            <input class="form-control" type="text" id="birth_place_village">
+          </div>
+          <div class="form-group">
+            <label class="form-label">District</label>
+            <input class="form-control" type="text" id="birth_place_district">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Territoire</label>
+            <input class="form-control" type="text" id="birth_place_territory">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Pays <span class="required">*</span></label>
+            <input class="form-control" type="text" id="birth_place_country" placeholder="Ex: RDC">
+          </div>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Profession</label>
+          <input class="form-control" type="text" id="profession">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Adresse</label>
+          <input class="form-control" type="text" id="address">
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Email <span class="required">*</span></label>
+          <input class="form-control" type="email" id="email" placeholder="email@exemple.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Téléphone</label>
+          <input class="form-control" type="tel" id="phone">
+        </div>
+      </div>
+
+      <div class="section-header">🛂 Passeport actuel (si existant)</div>
+      <div class="section-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Numéro de passeport</label>
+            <input class="form-control" type="text" id="current_passport_number">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date d'expiration</label>
+            <input class="form-control" type="date" id="current_passport_expiry">
+          </div>
+        </div>
+      </div>
+
+      <div id="step2-error" class="alert alert-danger hidden"></div>
+
+      <div style="display:flex; gap:12px; flex-wrap:wrap;">
+        <button class="btn btn-outline" onclick="showStep(1)">← Retour</button>
+        <button class="btn btn-primary btn-lg" onclick="goToStep3()">Continuer →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: Family -->
+  <div id="step-3" class="hidden">
+    <div class="alert alert-info">
+      ℹ️ Toutes les informations familiales sont requises, même pour les membres décédés.
+    </div>
+
+    <div id="family-sections"></div>
+
+    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:16px;">
+      <button class="btn btn-outline" onclick="showStep(2)">← Retour</button>
+      <button class="btn btn-primary btn-lg" onclick="goToStep4()">Continuer →</button>
+    </div>
+  </div>
+
+  <!-- STEP 4: Documents -->
+  <div id="step-4" class="hidden">
+    <div class="card">
+      <div class="card-title">📎 Documents requis</div>
+
+      <div id="docs-loading" class="loading-state">
+        <div class="spinner spinner-dark"></div>
+        <p>Chargement des documents requis...</p>
+      </div>
+
+      <div id="docs-error" class="alert alert-danger hidden"></div>
+      <ul class="doc-list" id="doc-list"></ul>
+
+      <div id="upload-error" class="alert alert-danger hidden" style="margin-top:12px;"></div>
+    </div>
+
+    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+      <button class="btn btn-outline" onclick="showStep(3)">← Retour</button>
+      <button class="btn btn-primary btn-lg" id="submit-btn" onclick="submitApplication()">
+        Soumettre la demande
+      </button>
+    </div>
+  </div>
+
+  <!-- STEP 5: Payment Info -->
+  <div id="step-5" class="hidden">
+    <div class="card">
+      <div class="card-title">💰 Informations de paiement</div>
+
+      <div class="payment-box">
+        <p style="font-size:0.9rem; color:#856404; margin-bottom:8px;">Montant à payer</p>
+        <div class="payment-amount" id="payment-amount">— USD</div>
+        <p style="font-size:0.85rem; margin-top:8px; color:#856404;">
+          Le paiement doit être effectué en espèces à l'ambassade lors du dépôt physique.
+        </p>
+      </div>
+
+      <div style="margin-top:20px;">
+        <div class="section-header">📦 À apporter à l'ambassade</div>
+        <div class="section-body">
+          <ul class="bring-list">
+            <li>📸 Photos passeport récentes (format requis)</li>
+            <li>💵 Argent en espèces (montant exact)</li>
+            <li>📁 Documents originaux</li>
+            <li>✍️ Document à signer sur place</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="alert alert-warning" style="margin-top:16px;">
+        ⚠️ Aucun paiement en ligne n'est accepté. Présentez-vous à l'ambassade avec le montant exact.
+      </div>
+    </div>
+
+    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+      <button class="btn btn-outline" onclick="showStep(4)">← Retour</button>
+      <button class="btn btn-primary btn-lg" onclick="confirmAndSubmit()">
+        Confirmer et soumettre ✓
+      </button>
+    </div>
+  </div>
+
+  <!-- STEP 6: Success -->
+  <div id="step-6" class="hidden">
+    <div class="card">
+      <div class="success-screen">
+        <div class="success-icon">✅</div>
+        <h2 style="color: var(--bleu-dark);">Demande soumise avec succès !</h2>
+        <p style="color: var(--gris); margin-top: 8px;">
+          Votre dossier de préinscription a été enregistré.
+        </p>
+
+        <div>
+          <p style="font-size:0.85rem; color:var(--gris); margin-bottom:8px;">
+            Votre numéro de référence :
+          </p>
+          <div class="ref-number" id="ref-number-display">—</div>
+        </div>
+
+        <div class="alert alert-warning" style="text-align:left; margin-top:16px;">
+          ⚠️ <strong>Important :</strong> Sauvegardez ce numéro de référence. Il vous sera demandé pour le suivi de votre dossier.
+        </div>
+
+        <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:24px;">
+          <button class="btn btn-primary" onclick="downloadSummary()">⬇ Télécharger le résumé</button>
+          <button class="btn btn-outline" onclick="window.print()">🖨 Imprimer</button>
+          <a href="pages/status.html" class="btn btn-outline">🔍 Suivre mon dossier</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer class="footer">
+  <p>© 2025 Ambassade — Service des Passeports</p>
+  <p style="margin-top: 6px;">
+    <a href="pages/admin/login.html">Accès administrateur</a>
+  </p>
+</footer>
+
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script>
+// ── STATE ──
+const state = {
+  currentStep: 1,
+  selectedType: null,
+  selectedCountry: null,
+  applicationId: null,
+  referenceNumber: null,
+  requiredDocs: [],
+  uploadedFiles: {}, // docTypeId → File
+  applicationFee: 0,
+};
+
+const FAMILY_RELATIONS = [
+  { key: 'pere', label: 'Père', icon: '👨' },
+  { key: 'mere', label: 'Mère', icon: '👩' },
+  { key: 'grand_pere_paternel', label: 'Grand-père paternel', icon: '👴' },
+  { key: 'grand_mere_paternelle', label: 'Grand-mère paternelle', icon: '👵' },
+  { key: 'grand_pere_maternel', label: 'Grand-père maternel', icon: '👴' },
+  { key: 'grand_mere_maternelle', label: 'Grand-mère maternelle', icon: '👵' },
+];
+
+// ── INIT ──
+async function init() {
+  try {
+    const countries = await API.getCountries();
+    const sel = document.getElementById('country-select');
+    sel.innerHTML = '<option value="">— Sélectionnez un pays —</option>';
+    countries.forEach(c => {
+      sel.innerHTML += `<option value="${c.code}" data-fee="${c.application_fee}">${c.name}</option>`;
+    });
+    sel.addEventListener('change', function() {
+      const opt = this.options[this.selectedIndex];
+      state.selectedCountry = this.value;
+      state.applicationFee = opt.dataset.fee || 0;
+    });
+  } catch(e) {
+    document.getElementById('country-select').innerHTML = '<option>Erreur de chargement</option>';
+  }
+  buildFamilySections();
+}
+
+// ── TYPE SELECTION ──
+function selectType(type) {
+  state.selectedType = type;
+  document.getElementById('card-majeur').classList.toggle('selected', type === 'majeur');
+  document.getElementById('card-mineur').classList.toggle('selected', type === 'mineur');
+}
+
+// ── STEP NAVIGATION ──
+function showStep(n) {
+  for(let i = 1; i <= 6; i++) {
+    document.getElementById(`step-${i}`).classList.toggle('hidden', i !== n);
+  }
+  document.querySelectorAll('.step').forEach(s => {
+    const sn = parseInt(s.dataset.step);
+    s.classList.remove('active', 'done');
+    if(sn === n) s.classList.add('active');
+    else if(sn < n) s.classList.add('done');
+  });
+  state.currentStep = n;
+  window.scrollTo(0, 0);
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+function hideError(id) {
+  document.getElementById(id).classList.add('hidden');
+}
+
+function goToStep2() {
+  hideError('step1-error');
+  if(!state.selectedCountry) return showError('step1-error', 'Veuillez sélectionner un pays.');
+  if(!state.selectedType) return showError('step1-error', 'Veuillez sélectionner le type de demandeur.');
+  showStep(2);
+}
+
+function goToStep3() {
+  hideError('step2-error');
+  const required = ['first_name', 'last_name', 'birth_date', 'nationality', 'birth_place_country', 'email'];
+  for(const f of required) {
+    const el = document.getElementById(f);
+    if(!el.value.trim()) {
+      el.classList.add('error');
+      el.focus();
+      return showError('step2-error', 'Veuillez remplir tous les champs obligatoires.');
+    }
+    el.classList.remove('error');
+  }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(document.getElementById('email').value)) {
+    return showError('step2-error', 'Adresse email invalide.');
+  }
+  showStep(3);
+}
+
+async function goToStep4() {
+  // Validate family
+  let valid = true;
+  FAMILY_RELATIONS.forEach(rel => {
+    const req = ['first_name', 'last_name', 'birth_date', 'birth_place_country', 'nationality'];
+    req.forEach(f => {
+      const el = document.getElementById(`fm_${rel.key}_${f}`);
+      if(el && !el.value.trim()) { el.classList.add('error'); valid = false; }
+      else if(el) el.classList.remove('error');
+    });
+  });
+  if(!valid) {
+    alert('Veuillez remplir tous les champs obligatoires de la section Famille.');
+    return;
+  }
+  // Load docs
+  showStep(4);
+  await loadRequiredDocs();
+}
+
+// ── FAMILY SECTIONS ──
+function buildFamilySections() {
+  const container = document.getElementById('family-sections');
+  container.innerHTML = FAMILY_RELATIONS.map(rel => `
+    <div class="family-section">
+      <div class="section-header">${rel.icon} ${rel.label}</div>
+      <div class="section-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Prénom <span class="required">*</span></label>
+            <input class="form-control" type="text" id="fm_${rel.key}_first_name">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Deuxième prénom</label>
+            <input class="form-control" type="text" id="fm_${rel.key}_middle_name">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nom <span class="required">*</span></label>
+            <input class="form-control" type="text" id="fm_${rel.key}_last_name">
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Date de naissance <span class="required">*</span></label>
+            <input class="form-control" type="date" id="fm_${rel.key}_birth_date">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nationalité <span class="required">*</span></label>
+            <input class="form-control" type="text" id="fm_${rel.key}_nationality">
+          </div>
+        </div>
+        <div class="section-header" style="background:var(--gris); font-size:0.8rem; padding:8px 12px;">📍 Lieu de naissance</div>
+        <div style="border:1px solid var(--gris-bord); border-top:none; padding:12px; margin-bottom:12px;">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Village</label>
+              <input class="form-control" type="text" id="fm_${rel.key}_birth_place_village">
+            </div>
+            <div class="form-group">
+              <label class="form-label">District</label>
+              <input class="form-control" type="text" id="fm_${rel.key}_birth_place_district">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Territoire</label>
+              <input class="form-control" type="text" id="fm_${rel.key}_birth_place_territory">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Pays <span class="required">*</span></label>
+              <input class="form-control" type="text" id="fm_${rel.key}_birth_place_country">
+            </div>
+          </div>
+        </div>
+        <div class="toggle-wrap">
+          <label class="toggle">
+            <input type="checkbox" id="fm_${rel.key}_is_deceased">
+            <span class="toggle-slider"></span>
+          </label>
+          <label for="fm_${rel.key}_is_deceased" style="font-size:0.875rem; cursor:pointer;">
+            ⚠️ Personne décédée (tous les champs restent requis)
+          </label>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── DOCUMENT LOADING & UPLOAD ──
+async function loadRequiredDocs() {
+  const loading = document.getElementById('docs-loading');
+  const docList = document.getElementById('doc-list');
+  const docsError = document.getElementById('docs-error');
+
+  loading.style.display = 'block';
+  docList.innerHTML = '';
+  docsError.classList.add('hidden');
+
+  try {
+    state.requiredDocs = await API.getRequiredDocuments(state.selectedCountry, state.selectedType);
+    loading.style.display = 'none';
+
+    if(!state.requiredDocs.length) {
+      docList.innerHTML = '<li style="padding:20px;color:var(--gris);">Aucun document requis.</li>';
+      return;
+    }
+
+    state.requiredDocs.forEach(doc => {
+      const li = buildDocItem(doc);
+      docList.appendChild(li);
+    });
+  } catch(e) {
+    loading.style.display = 'none';
+    docsError.textContent = 'Erreur lors du chargement des documents.';
+    docsError.classList.remove('hidden');
+  }
+}
+
+function buildDocItem(doc) {
+  const li = document.createElement('li');
+  li.className = 'doc-item';
+  li.id = `doc-item-${doc.id}`;
+
+  const uploadHtml = doc.upload_required ? `
+    <div class="doc-upload-zone">
+      <div class="upload-btn-wrap">
+        <button class="btn btn-outline btn-sm" onclick="triggerUpload(${doc.id})">
+          📎 Choisir PDF
+        </button>
+        <div class="upload-file-name" id="upload-name-${doc.id}">
+          <span>Aucun fichier sélectionné</span>
+        </div>
+        <input type="file" accept=".pdf" id="file-input-${doc.id}"
+               style="display:none" onchange="handleFileSelect(${doc.id}, this)">
+      </div>
+      <div class="progress-bar-wrap" id="progress-wrap-${doc.id}" style="display:none">
+        <div class="progress-bar" id="progress-${doc.id}" style="width:0%"></div>
+      </div>
+    </div>
+  ` : `<div class="doc-meta" style="margin-top:4px; color:var(--gris);">📦 À apporter physiquement</div>`;
+
+  li.innerHTML = `
+    <div class="doc-icon ${doc.upload_required ? 'upload' : 'physical'}">
+      ${doc.upload_required ? '📄' : '🗂'}
+    </div>
+    <div class="doc-info">
+      <div class="doc-name">
+        ${doc.name}
+        ${doc.mandatory ? '<span class="mandatory-star" title="Obligatoire">*</span>' : ''}
+        ${doc.upload_required ? '<span style="font-size:0.72rem;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:10px;">Upload PDF</span>' : ''}
+      </div>
+      ${doc.description ? `<div class="doc-meta">${doc.description}</div>` : ''}
+      ${uploadHtml}
+    </div>
+  `;
+  return li;
+}
+
+function triggerUpload(docId) {
+  document.getElementById(`file-input-${docId}`).click();
+}
+
+function handleFileSelect(docId, input) {
+  const file = input.files[0];
+  if(!file) return;
+  if(!file.name.toLowerCase().endsWith('.pdf')) {
+    alert('Seuls les fichiers PDF sont acceptés.');
+    input.value = '';
+    return;
+  }
+  if(file.size > 10 * 1024 * 1024) {
+    alert('Taille maximale: 10MB');
+    input.value = '';
+    return;
+  }
+  state.uploadedFiles[docId] = file;
+  document.getElementById(`upload-name-${docId}`).innerHTML =
+    `<span>✅ ${file.name}</span>`;
+}
+
+// ── SUBMIT APPLICATION ──
+async function submitApplication() {
+  // Check mandatory upload docs
+  const missingMandatory = state.requiredDocs.filter(
+    d => d.mandatory && d.upload_required && !state.uploadedFiles[d.id]
+  );
+
+  if(missingMandatory.length) {
+    const names = missingMandatory.map(d => d.name).join(', ');
+    showError('upload-error', `Documents obligatoires manquants: ${names}`);
+    return;
+  }
+  hideError('upload-error');
+
+  // Show payment step first
+  document.getElementById('payment-amount').textContent =
+    `${parseFloat(state.applicationFee).toFixed(2)} USD`;
+  showStep(5);
+}
+
+async function confirmAndSubmit() {
+  const btn = document.querySelector('#step-5 .btn-primary');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Envoi en cours...';
+
+  try {
+    // Build family members
+    const family_members = FAMILY_RELATIONS.map(rel => ({
+      relation_type: rel.key,
+      first_name: document.getElementById(`fm_${rel.key}_first_name`).value.trim(),
+      middle_name: document.getElementById(`fm_${rel.key}_middle_name`).value.trim(),
+      last_name: document.getElementById(`fm_${rel.key}_last_name`).value.trim(),
+      birth_date: document.getElementById(`fm_${rel.key}_birth_date`).value,
+      birth_place_village: document.getElementById(`fm_${rel.key}_birth_place_village`).value.trim(),
+      birth_place_district: document.getElementById(`fm_${rel.key}_birth_place_district`).value.trim(),
+      birth_place_territory: document.getElementById(`fm_${rel.key}_birth_place_territory`).value.trim(),
+      birth_place_country: document.getElementById(`fm_${rel.key}_birth_place_country`).value.trim(),
+      nationality: document.getElementById(`fm_${rel.key}_nationality`).value.trim(),
+      is_deceased: document.getElementById(`fm_${rel.key}_is_deceased`).checked,
+    }));
+
+    const appData = {
+      applicant_type: state.selectedType,
+      country: state.selectedCountry,
+      first_name: document.getElementById('first_name').value.trim(),
+      middle_name: document.getElementById('middle_name').value.trim(),
+      last_name: document.getElementById('last_name').value.trim(),
+      birth_date: document.getElementById('birth_date').value,
+      birth_place_village: document.getElementById('birth_place_village').value.trim(),
+      birth_place_district: document.getElementById('birth_place_district').value.trim(),
+      birth_place_territory: document.getElementById('birth_place_territory').value.trim(),
+      birth_place_country: document.getElementById('birth_place_country').value.trim(),
+      nationality: document.getElementById('nationality').value.trim(),
+      civil_status: document.getElementById('civil_status').value,
+      profession: document.getElementById('profession').value.trim(),
+      address: document.getElementById('address').value.trim(),
+      email: document.getElementById('email').value.trim(),
+      phone: document.getElementById('phone').value.trim(),
+      current_passport_number: document.getElementById('current_passport_number').value.trim(),
+      current_passport_expiry: document.getElementById('current_passport_expiry').value || null,
+      family_members,
+    };
+
+    // Create application
+    const result = await API.createApplication(appData);
+    state.applicationId = result.application_id;
+    state.referenceNumber = result.reference_number;
+
+    // Upload files
+    for(const [docId, file] of Object.entries(state.uploadedFiles)) {
+      const wrap = document.getElementById(`progress-wrap-${docId}`);
+      if(wrap) wrap.style.display = 'block';
+      await API.uploadDocument(state.applicationId, docId, file, (pct) => {
+        const bar = document.getElementById(`progress-${docId}`);
+        if(bar) bar.style.width = pct + '%';
+      });
+    }
+
+    // Finalize
+    await API.finalizeApplication(state.applicationId);
+
+    // Show success
+    document.getElementById('ref-number-display').textContent = state.referenceNumber;
+    showStep(6);
+  } catch(e) {
+    btn.disabled = false;
+    btn.textContent = 'Confirmer et soumettre ✓';
+    const msg = e.error || e.detail || 'Une erreur est survenue. Veuillez réessayer.';
+    alert(msg);
+  }
+}
+
+function downloadSummary() {
+  const content = `
+RÉSUMÉ DE PRÉINSCRIPTION
+========================
+Numéro de référence: ${state.referenceNumber}
+Prénom: ${document.getElementById('first_name').value}
+Nom: ${document.getElementById('last_name').value}
+Email: ${document.getElementById('email').value}
+Type: ${state.selectedType === 'majeur' ? 'Majeur' : 'Mineur'}
+Date de soumission: ${new Date().toLocaleDateString('fr-FR')}
+
+Conservez ce document pour le suivi de votre dossier.
+  `.trim();
+
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `preinscription-${state.referenceNumber}.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── START ──
+init();
+</script>
+
+</body>
+</html>

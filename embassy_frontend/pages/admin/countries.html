@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pays & Frais - Administration</title>
+  <link rel="stylesheet" href="../../css/styles.css">
+  <style>.hidden{display:none!important}</style>
+</head>
+<body>
+<div id="layout-root"></div>
+
+<div class="modal-overlay" id="country-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="country-modal-title">Modifier le pays</h3>
+      <button class="modal-close" onclick="closeCountryModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Nom <span class="required">*</span></label>
+        <input class="form-control" id="c-name">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Code (3 lettres)</label>
+        <input class="form-control" id="c-code" maxlength="3" style="text-transform:uppercase;">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Frais de dossier (USD)</label>
+        <input class="form-control" type="number" id="c-fee" step="0.01" min="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Code d'accès ambassade</label>
+        <input class="form-control" id="c-access-code">
+      </div>
+      <div class="toggle-wrap">
+        <label class="toggle">
+          <input type="checkbox" id="c-active" checked>
+          <span class="toggle-slider"></span>
+        </label>
+        <label>Actif</label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeCountryModal()">Annuler</button>
+      <button class="btn btn-primary" onclick="saveCountry()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/admin-layout.js"></script>
+<script>
+const { requireAuth, renderAdminHeader, renderAdminFooter, showToast } = adminLayout;
+requireAuth();
+
+let editingId = null;
+
+document.getElementById('layout-root').innerHTML = `
+  ${renderAdminHeader('countries')}
+  <div class="admin-topbar">
+    <h2>🌍 Gestion des pays & frais</h2>
+    <button class="btn btn-primary btn-sm" onclick="openCreate()">+ Ajouter un pays</button>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden;">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Pays</th><th>Code</th><th>Frais (USD)</th><th>Statut</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="countries-tbody">
+          <tr><td colspan="5" style="text-align:center;padding:20px;color:var(--gris);">Chargement...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  ${renderAdminFooter()}
+`;
+
+async function loadCountries() {
+  try {
+    const countries = await API.getAdminCountries();
+    const tbody = document.getElementById('countries-tbody');
+    if(!countries.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--gris);">Aucun pays configuré</td></tr>';
+      return;
+    }
+    tbody.innerHTML = countries.map(c => `
+      <tr>
+        <td><strong>${c.name}</strong></td>
+        <td><code>${c.code}</code></td>
+        <td>$${parseFloat(c.application_fee).toFixed(2)}</td>
+        <td><span class="badge ${c.active ? 'badge-approved' : 'badge-rejected'}">${c.active ? 'Actif' : 'Inactif'}</span></td>
+        <td><button class="btn btn-outline btn-sm" onclick="openEdit(${JSON.stringify(c).replace(/"/g,'&quot;')})">Modifier</button></td>
+      </tr>
+    `).join('');
+  } catch(e) {
+    showToast('Erreur de chargement', 'danger');
+  }
+}
+
+function openCreate() {
+  editingId = null;
+  document.getElementById('country-modal-title').textContent = 'Ajouter un pays';
+  ['c-name','c-code','c-access-code'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('c-fee').value = '0';
+  document.getElementById('c-active').checked = true;
+  document.getElementById('country-modal').classList.add('open');
+}
+
+function openEdit(country) {
+  editingId = country.id;
+  document.getElementById('country-modal-title').textContent = 'Modifier le pays';
+  document.getElementById('c-name').value = country.name;
+  document.getElementById('c-code').value = country.code;
+  document.getElementById('c-fee').value = country.application_fee;
+  document.getElementById('c-access-code').value = country.embassy_access_code || '';
+  document.getElementById('c-active').checked = country.active;
+  document.getElementById('country-modal').classList.add('open');
+}
+
+function closeCountryModal() {
+  document.getElementById('country-modal').classList.remove('open');
+  editingId = null;
+}
+
+async function saveCountry() {
+  const data = {
+    name: document.getElementById('c-name').value.trim(),
+    code: document.getElementById('c-code').value.trim().toUpperCase(),
+    application_fee: parseFloat(document.getElementById('c-fee').value) || 0,
+    embassy_access_code: document.getElementById('c-access-code').value.trim(),
+    active: document.getElementById('c-active').checked,
+  };
+  if(!data.name) { alert('Le nom est requis.'); return; }
+
+  try {
+    if(editingId) {
+      await API.updateCountry(editingId, data);
+      showToast('Pays mis à jour.', 'success');
+    } else {
+      await API.post('/admin/countries/', data, true);
+      showToast('Pays créé.', 'success');
+    }
+    closeCountryModal();
+    loadCountries();
+  } catch(e) {
+    showToast(e.name?.[0] || e.code?.[0] || 'Erreur de sauvegarde', 'danger');
+  }
+}
+
+loadCountries();
+</script>
+</body>
+</html>

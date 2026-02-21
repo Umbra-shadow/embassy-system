@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tableau de bord - Administration</title>
+  <link rel="stylesheet" href="../../css/styles.css">
+  <style>.hidden{display:none!important}</style>
+</head>
+<body>
+<div id="layout-root"></div>
+
+<script src="../../js/config.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/admin-layout.js"></script>
+<script>
+const { requireAuth, renderAdminHeader, renderAdminFooter, statusBadge, showToast } = adminLayout;
+
+const user = requireAuth();
+
+document.getElementById('layout-root').innerHTML = `
+  ${renderAdminHeader('dashboard')}
+  <div class="admin-topbar">
+    <h2>📊 Tableau de bord</h2>
+    <button class="btn btn-primary btn-sm" onclick="loadDashboard()">🔄 Actualiser</button>
+  </div>
+
+  <div id="stats" class="stat-cards">
+    <div class="stat-card">
+      <div class="stat-val" id="stat-total">—</div>
+      <div class="stat-label">Total demandes</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="stat-pending" style="color:var(--jaune)">—</div>
+      <div class="stat-label">En attente</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="stat-approved" style="color:var(--succes)">—</div>
+      <div class="stat-label">Approuvées</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="stat-rejected" style="color:var(--rouge)">—</div>
+      <div class="stat-label">Rejetées</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="stat-finalized" style="color:var(--bleu)">—</div>
+      <div class="stat-label">Finalisées</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📋 Demandes récentes</div>
+    <div class="table-wrap">
+      <table id="recent-table">
+        <thead>
+          <tr>
+            <th>Référence</th>
+            <th>Demandeur</th>
+            <th>Type</th>
+            <th>Pays</th>
+            <th>Statut</th>
+            <th>Date</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="recent-tbody">
+          <tr><td colspan="7" style="text-align:center;padding:30px;color:var(--gris);">Chargement...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="margin-top:12px;text-align:right;">
+      <a href="applications.html" class="btn btn-outline btn-sm">Voir toutes les demandes →</a>
+    </div>
+  </div>
+  ${renderAdminFooter()}
+`;
+
+async function loadDashboard() {
+  try {
+    const data = await API.getApplications({ page_size: 10 });
+    const apps = data.results || data;
+
+    // Stats
+    const counts = { total: apps.length, pending: 0, approved: 0, rejected: 0, finalized: 0 };
+    apps.forEach(a => {
+      if(a.status === 'pending') counts.pending++;
+      else if(a.status === 'approved') counts.approved++;
+      else if(a.status === 'rejected') counts.rejected++;
+      else if(a.status === 'finalized') counts.finalized++;
+    });
+
+    document.getElementById('stat-total').textContent = data.count || apps.length;
+    document.getElementById('stat-pending').textContent = counts.pending;
+    document.getElementById('stat-approved').textContent = counts.approved;
+    document.getElementById('stat-rejected').textContent = counts.rejected;
+    document.getElementById('stat-finalized').textContent = counts.finalized;
+
+    // Table
+    const tbody = document.getElementById('recent-tbody');
+    if(!apps.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--gris);">Aucune demande</td></tr>';
+      return;
+    }
+    tbody.innerHTML = apps.slice(0, 10).map(a => `
+      <tr>
+        <td><strong>${a.reference_number}</strong></td>
+        <td>${a.first_name} ${a.last_name}</td>
+        <td>${a.applicant_type === 'majeur' ? '🧑 Majeur' : '👶 Mineur'}</td>
+        <td>${a.country_name}</td>
+        <td>${statusBadge(a.status)}</td>
+        <td>${new Date(a.created_at).toLocaleDateString('fr-FR')}</td>
+        <td><a href="application-detail.html?id=${a.id}" class="btn btn-primary btn-sm">Voir</a></td>
+      </tr>
+    `).join('');
+  } catch(e) {
+    showToast('Erreur de chargement du tableau de bord', 'danger');
+  }
+}
+
+loadDashboard();
+</script>
+</body>
+</html>
